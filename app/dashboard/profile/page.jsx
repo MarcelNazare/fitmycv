@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { motion } from "motion/react";
 import { UserIcon, CrownIcon, ArrowRightIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -50,14 +49,11 @@ const PRO_FEATURES = [
 ];
 
 export default function ProfilePage() {
-  const { data: session, status, update } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
+  const isPending = sessionResult?.isPending === true;
 
-  // Force-refresh JWT from DB on mount — fixes stale isPremium after Polar webhook
-  useEffect(() => {
-    update();
-  }, []);
-
-  if (status === "loading") return <Loader />;
+  if (isPending) return <Loader />;
 
   const user = session?.user ?? {};
   const initials = user.name
@@ -76,7 +72,6 @@ export default function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 p-4 sm:p-6">
-      {/* Page header */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -84,14 +79,12 @@ export default function ProfilePage() {
         </p>
       </div>
 
-      {/* Account card */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25, ease: "easeOut", delay: 0 }}
       >
         <Card className="rounded-xl border-border overflow-hidden">
-          {/* Banner strip */}
           <div className="bg-foreground/5 px-4 sm:px-6 py-5 flex items-center gap-4">
             <Avatar className="h-16 w-16 ring-2 ring-border">
               <AvatarImage src={user.image} alt={user.name} />
@@ -111,7 +104,6 @@ export default function ProfilePage() {
         </Card>
       </motion.div>
 
-      {/* Subscription card */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
