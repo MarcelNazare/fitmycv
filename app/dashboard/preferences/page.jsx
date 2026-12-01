@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import toast from "react-hot-toast";
@@ -39,7 +39,9 @@ function Toggle({ id, checked, onChange, label, description }) {
 }
 
 export default function PreferencesPage() {
-  const { data: session, status } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
+  const isPending = sessionResult?.isPending === true;
   const queryClient = useQueryClient();
   const isPremium = !!session?.user?.isPremium;
 
@@ -95,7 +97,7 @@ export default function PreferencesPage() {
     setTitleInput("");
   }
 
-  if (status === "loading") return <Loader />;
+  if (isPending) return <Loader />;
 
   if (!isPremium) {
     return (
