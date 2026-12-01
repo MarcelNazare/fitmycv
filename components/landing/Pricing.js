@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { CheckIcon } from "@phosphor-icons/react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useCheckoutStore } from "@/stores/checkout-store";
 import posthog from "posthog-js";
 import { PRO_FEATURES as features } from "@/lib/pro-features";
 
 export default function Pricing() {
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
   const router = useRouter();
   const setPendingCheckout = useCheckoutStore((s) => s.setPendingCheckout);
   const [plan, setPlan] = useState("month");
@@ -33,7 +34,6 @@ export default function Pricing() {
       id="pricing"
       className="landing-section landing-muted-band flex flex-col items-center gap-8"
     >
-      {/* Header */}
       <div className="landing-container flex flex-col items-center gap-5">
         <span className="landing-eyebrow">Pricing</span>
         <h2 className="landing-heading font-outfit font-extrabold text-center text-3xl sm:text-4xl lg:text-5xl">
@@ -44,7 +44,6 @@ export default function Pricing() {
         </p>
       </div>
 
-      {/* Billing toggle */}
       <div className="flex items-center gap-1 rounded-full bg-[var(--landing-surface)] border-2 border-[var(--landing-border)] p-1">
         <button
           onClick={() => setPlan("month")}
@@ -77,15 +76,12 @@ export default function Pricing() {
         </button>
       </div>
 
-      {/* Card */}
       <div className="landing-card flex w-full max-w-[480px] flex-col overflow-hidden rounded-2xl gap-7 p-6 sm:p-8 lg:p-10">
-        {/* Card top */}
         <div className="flex flex-col gap-2">
           <span className="font-outfit font-extrabold text-[var(--landing-ink)] text-2xl">Premium</span>
           <span className="font-sans font-semibold text-[var(--landing-ink-soft)] text-sm">Cancel anytime. No contracts.</span>
         </div>
 
-        {/* Price row */}
         <div className="flex flex-col gap-1">
           <div className="flex flex-row items-end gap-1">
             <span className="font-outfit font-extrabold text-[var(--landing-primary-dark)] text-5xl leading-none">
@@ -102,7 +98,6 @@ export default function Pricing() {
           )}
         </div>
 
-        {/* Features list */}
         <div className="flex flex-col gap-5">
           {features.map((feature) => (
             <div key={feature} className="flex flex-row items-center gap-3.5">
@@ -114,7 +109,6 @@ export default function Pricing() {
           ))}
         </div>
 
-        {/* CTA Button */}
         <button
           onClick={handleGetStarted}
           className="landing-primary-btn w-full cursor-pointer font-outfit text-base"
