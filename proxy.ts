@@ -1,9 +1,10 @@
-// middleware.ts
+// proxy.ts
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-export function middleware(request: NextRequest) {
+// 1. Rename the function from 'middleware' to 'proxy'
+export function proxy(request: NextRequest) {
   const sessionCookie = getSessionCookie(request);
   const { pathname } = request.nextUrl;
 
@@ -21,6 +22,7 @@ export function middleware(request: NextRequest) {
   return NextResponse.next();
 }
 
+// 2. The config object remains exactly the same
 export const config = {
   matcher: ["/dashboard/:path*", "/auth"],
 };
