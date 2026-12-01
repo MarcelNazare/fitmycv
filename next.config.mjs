@@ -1,8 +1,16 @@
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   trailingSlash: false,
   skipTrailingSlashRedirect: true,
   serverExternalPackages: ["jspdf"],
+  turbopack: {
+    root: path.resolve(__dirname),
+  },
   async rewrites() {
     return [
       // PostHog reverse proxy — keeps analytics same-origin so it satisfies our

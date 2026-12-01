@@ -1,9 +1,7 @@
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
 import { parseAtsResponse } from "@/utils/ats-parser";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are an ATS (Applicant Tracking System) expert. Analyze how well a CV matches a job description.
 Score each dimension 0-100. Extract keywords from job requirements/responsibilities/qualifications.
@@ -18,6 +16,14 @@ Return this exact JSON structure:
   "formattingNotes": ["Avoid tables", "Keep to one page"],
   "recommendations": ["Add 'AWS' to skills — mentioned 4x in job", "Expand DevOps bullet to mention containerization"]
 }`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function POST(request) {
   const session = await auth();
@@ -56,17 +62,19 @@ ${(jobData.qualifications || []).map((q) => `- ${q}`).join("\n")}
 
 Analyze how well this tailored CV matches the job description and return the ATS score JSON.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.1,
-      max_tokens: 2048,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.1,
+        maxOutputTokens: 2048,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to generate ATS score" },
