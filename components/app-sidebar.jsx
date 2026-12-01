@@ -28,7 +28,6 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 
-// 👇 These now perfectly match the exports we added to auth-client.js
 import { useSession, signOut } from "@/lib/auth-client";
 
 const menuItems = [
@@ -43,10 +42,10 @@ const menuItems = [
   { title: "Upgrade to Pro", url: "/dashboard/upgrade", icon: Crown, highlight: true },
 ];
 
-// 👇 CHANGED TO NAMED EXPORT to match your layout.js import
 export function AppSidebar() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
 
   return (
     <Sidebar>
@@ -62,8 +61,8 @@ export function AppSidebar() {
                     isActive={pathname === item.url || pathname.startsWith(`${item.url}/`)}
                     tooltip={item.title}
                   >
-                    <Link 
-                      href={item.url} 
+                    <Link
+                      href={item.url}
                       className={item.highlight ? "text-yellow-600 font-medium dark:text-yellow-500" : ""}
                     >
                       <item.icon className="h-4 w-4" />
@@ -76,9 +75,9 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      
+
       <SidebarSeparator />
-      
+
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -99,7 +98,7 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        
+
         {session?.user && (
           <div className="px-4 py-2 text-xs text-muted-foreground">
             Signed in as:
