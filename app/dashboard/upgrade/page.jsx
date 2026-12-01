@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion } from "motion/react";
@@ -14,11 +14,14 @@ import { PRO_FEATURES } from "@/lib/pro-features";
 const PREMIUM_STATUS_ENDPOINT = "/api/user/premium-status";
 
 export default function UpgradePage() {
-  const { update } = useSession();
+  const sessionResult = useSession();
+  const updateSession = sessionResult?.refetch;
   const router = useRouter();
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function checkPremiumStatus() {
       try {
         const res = await fetch(PREMIUM_STATUS_ENDPOINT, {
@@ -26,16 +29,22 @@ export default function UpgradePage() {
         });
         const data = await res.json();
         if (data.isPremium) {
-          // DB says premium but JWT was stale — refresh session and redirect
-          await update();
+          // Refresh the Better Auth session when supported, then return to dashboard.
+          if (typeof updateSession === "function") await updateSession();
           router.replace("/dashboard");
           return;
         }
-      } catch (_) {}
-      setChecking(false);
+      } catch {
+        // If the status check fails, keep the upgrade page usable.
+      }
+      if (!cancelled) setChecking(false);
     }
+
     checkPremiumStatus();
-  }, [update, router]);
+    return () => {
+      cancelled = true;
+    };
+  }, [updateSession, router]);
 
   if (checking) return <Loader />;
 
