@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import toast from "react-hot-toast";
@@ -37,7 +37,8 @@ import { printDocument } from "@/utils/print-document";
 import { buildPdfFilename } from "@/utils/pdf-filename";
 
 export default function TailorPage() {
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
   const queryClient = useQueryClient();
   const [url, setUrl] = useState("");
   const [jobData, setJobData] = useState(null);
@@ -65,12 +66,10 @@ export default function TailorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: jobUrl }),
       });
-
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.error || "Failed to extract job requirements");
       }
-
       return res.json();
     },
     onSuccess: (result) => {
@@ -81,15 +80,11 @@ export default function TailorPage() {
       setMatchScore(null);
       setPreAtsScore(null);
 
-      // Auto-trigger job match scoring + pre-ATS score in background
       setMatchScoreLoading(true);
       fetch("/api/resume")
         .then((res) => res.json())
         .then((cvData) => {
-          if (!cvData.data) {
-            setMatchScoreLoading(false);
-            return;
-          }
+          if (!cvData.data) return;
           const referenceCV = {
             basics: cvData.data.basics,
             work: cvData.data.work,
@@ -98,7 +93,6 @@ export default function TailorPage() {
           };
           setCachedReferenceCV(referenceCV);
 
-          // Fire match score and pre-ATS score in parallel
           const scorePromise = fetch("/api/job/score", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -124,7 +118,6 @@ export default function TailorPage() {
         .catch(() => {})
         .finally(() => setMatchScoreLoading(false));
 
-      // Auto-trigger company research in background
       if (result.data?.company && result.data.company.length > 2) {
         setCompanyBriefLoading(true);
         fetch("/api/company-research", {
@@ -149,9 +142,7 @@ export default function TailorPage() {
         tailorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 100);
     },
-    onError: (error) => {
-      toast.error(error.message);
-    },
+    onError: (error) => toast.error(error.message),
   });
 
   const saveMutation = useMutation({
@@ -161,28 +152,20 @@ export default function TailorPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.error || "Failed to save tailored CV");
       }
-
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tailored-cvs"] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["tailored-cvs"] }),
   });
 
   const tailorMutation = useMutation({
     mutationFn: async () => {
-      // Fetch reference CV first
       const cvRes = await fetch("/api/resume");
       const cvData = await cvRes.json();
-
-      if (!cvData.data) {
-        throw new Error("Please upload your CV first");
-      }
+      if (!cvData.data) throw new Error("Please upload your CV first");
 
       const referenceCV = {
         basics: cvData.data.basics,
@@ -190,26 +173,21 @@ export default function TailorPage() {
         education: cvData.data.education,
         skills: cvData.data.skills,
       };
-
-      // Call tailor API
       const res = await fetch("/api/tailor", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ referenceCV, jobData }),
       });
-
       if (!res.ok) {
         const err = await res.json();
         throw new Error(err.error || "Failed to tailor CV");
       }
-
       return res.json();
     },
     onSuccess: (result) => {
       setTailorResult(result.data);
       setActiveTab("cv");
       toast.success("Resume tailored successfully!");
-
       posthog.capture("tailored_cv_generated", {
         job_title: jobData?.title || null,
         job_company: jobData?.company || null,
@@ -218,15 +196,11 @@ export default function TailorPage() {
         match_score: matchScore?.globalScore ?? null,
       });
 
-      // Trigger ATS analysis automatically
       setAtsLoading(true);
       fetch("/api/ats-score", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tailoredCV: result.data.tailoredCV,
-          jobData,
-        }),
+        body: JSON.stringify({ tailoredCV: result.data.tailoredCV, jobData }),
       })
         .then((res) => res.json())
         .then((ats) => {
@@ -235,7 +209,6 @@ export default function TailorPage() {
         .catch(() => {})
         .finally(() => setAtsLoading(false));
 
-      // Auto-save to database (includes auto-creating application)
       saveMutation.mutate({
         jobTitle: jobData?.title || "",
         jobCompany: jobData?.company || "",
@@ -249,9 +222,7 @@ export default function TailorPage() {
         matchGrade: matchScore?.globalGrade,
       });
     },
-    onError: (error) => {
-      toast.error(error.message);
-    },
+    onError: (error) => toast.error(error.message),
   });
 
   const handleDownload = (tab) => {
@@ -276,11 +247,7 @@ export default function TailorPage() {
         kind: "cv",
         data: tailorResult.tailoredCV,
         template: selectedTemplate,
-        filename: buildPdfFilename(
-          tailorResult.tailoredCV.basics?.name,
-          jobData?.title,
-          "cv",
-        ),
+        filename: buildPdfFilename(tailorResult.tailoredCV.basics?.name, jobData?.title, "cv"),
       });
     } else {
       printDocument({
@@ -291,11 +258,7 @@ export default function TailorPage() {
           jobTitle: jobData?.title,
           jobCompany: jobData?.company,
         },
-        filename: buildPdfFilename(
-          tailorResult.tailoredCV.basics?.name,
-          jobData?.title,
-          "cover-letter",
-        ),
+        filename: buildPdfFilename(tailorResult.tailoredCV.basics?.name, jobData?.title, "cover-letter"),
       });
     }
   };
@@ -311,22 +274,14 @@ export default function TailorPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 p-4 sm:p-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-      >
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
         <h1 className="text-2xl font-bold font-outfit">Tailor CV</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Paste a job listing URL to extract requirements and tailor your CV.
         </p>
       </motion.div>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.05 }}
-      >
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: 0.05 }}>
         <Card className="rounded-2xl border shadow-lg">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -353,15 +308,9 @@ export default function TailorPage() {
                 className="rounded-full bg-primary px-6 text-primary-foreground hover:bg-primary/90 sm:w-auto w-full"
               >
                 {extractMutation.isPending ? (
-                  <>
-                    <SpinnerGapIcon size={16} className="animate-spin" aria-hidden="true" />
-                    Extracting…
-                  </>
+                  <><SpinnerGapIcon size={16} className="animate-spin" aria-hidden="true" />Extracting…</>
                 ) : (
-                  <>
-                    <MagnifyingGlassIcon size={16} aria-hidden="true" />
-                    Extract
-                  </>
+                  <><MagnifyingGlassIcon size={16} aria-hidden="true" />Extract</>
                 )}
               </Button>
             </form>
@@ -369,109 +318,25 @@ export default function TailorPage() {
         </Card>
       </motion.div>
 
-      {jobData && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <JobRequirementsCard data={jobData} referenceCV={cachedReferenceCV} />
-        </motion.div>
-      )}
-
-      {jobData && (matchScoreLoading || matchScore) && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <JobMatchScoreCard scoreData={matchScore} isLoading={matchScoreLoading} />
-        </motion.div>
-      )}
+      {jobData && <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}><JobRequirementsCard data={jobData} referenceCV={cachedReferenceCV} /></motion.div>}
+      {jobData && (matchScoreLoading || matchScore) && <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}><JobMatchScoreCard scoreData={matchScore} isLoading={matchScoreLoading} /></motion.div>}
 
       {jobData && !tailorResult && (
-        <motion.div
-          ref={tailorRef}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="flex justify-center"
-        >
-          <Button
-            onClick={() => tailorMutation.mutate()}
-            disabled={tailorMutation.isPending}
-            aria-busy={tailorMutation.isPending}
-            className="rounded-full bg-primary px-8 text-primary-foreground hover:bg-primary/90"
-          >
-            {tailorMutation.isPending ? (
-              <>
-                <SpinnerGapIcon size={16} className="animate-spin" aria-hidden="true" />
-                Tailoring…
-              </>
-            ) : (
-              <>
-                <SparkleIcon size={16} aria-hidden="true" />
-                Tailor CV
-              </>
-            )}
+        <motion.div ref={tailorRef} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="flex justify-center">
+          <Button onClick={() => tailorMutation.mutate()} disabled={tailorMutation.isPending} aria-busy={tailorMutation.isPending} className="rounded-full bg-primary px-8 text-primary-foreground hover:bg-primary/90">
+            {tailorMutation.isPending ? <><SpinnerGapIcon size={16} className="animate-spin" aria-hidden="true" />Tailoring…</> : <><SparkleIcon size={16} aria-hidden="true" />Tailor CV</>}
           </Button>
         </motion.div>
       )}
 
       {tailorResult && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-4"
-        >
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="space-y-4">
           <div className="flex flex-col gap-3">
-            {/* Tabs — horizontally scrollable on mobile */}
-            <div
-              role="tablist"
-              aria-label="Resume output sections"
-              className="relative flex gap-2 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent_100%)]"
-            >
-              <Button
-                role="tab"
-                aria-selected={activeTab === "cv"}
-                variant={activeTab === "cv" ? "default" : "outline"}
-                onClick={() => setActiveTab("cv")}
-                className="gap-2 shrink-0"
-              >
-                <FileTextIcon size={16} aria-hidden="true" />
-                Tailored CV
-              </Button>
-              <Button
-                role="tab"
-                aria-selected={activeTab === "letter"}
-                variant={activeTab === "letter" ? "default" : "outline"}
-                onClick={() => setActiveTab("letter")}
-                className="gap-2 shrink-0"
-              >
-                <EnvelopeSimpleIcon size={16} aria-hidden="true" />
-                Cover Letter
-              </Button>
-              <Button
-                role="tab"
-                aria-selected={activeTab === "ats"}
-                variant={activeTab === "ats" ? "default" : "outline"}
-                onClick={() => setActiveTab("ats")}
-                className="gap-2 shrink-0"
-              >
-                <ChartBarIcon size={16} aria-hidden="true" />
-                ATS Score
-              </Button>
-              <Button
-                role="tab"
-                aria-selected={activeTab === "research"}
-                variant={activeTab === "research" ? "default" : "outline"}
-                onClick={() => setActiveTab("research")}
-                className="gap-2 shrink-0"
-              >
-                <BinocularsIcon size={16} aria-hidden="true" />
-                Company Research
-              </Button>
+            <div role="tablist" aria-label="Resume output sections" className="relative flex gap-2 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,black_85%,transparent_100%)]">
+              <Button role="tab" aria-selected={activeTab === "cv"} variant={activeTab === "cv" ? "default" : "outline"} onClick={() => setActiveTab("cv")} className="gap-2 shrink-0"><FileTextIcon size={16} aria-hidden="true" />Tailored CV</Button>
+              <Button role="tab" aria-selected={activeTab === "letter"} variant={activeTab === "letter" ? "default" : "outline"} onClick={() => setActiveTab("letter")} className="gap-2 shrink-0"><EnvelopeSimpleIcon size={16} aria-hidden="true" />Cover Letter</Button>
+              <Button role="tab" aria-selected={activeTab === "ats"} variant={activeTab === "ats" ? "default" : "outline"} onClick={() => setActiveTab("ats")} className="gap-2 shrink-0"><ChartBarIcon size={16} aria-hidden="true" />ATS Score</Button>
+              <Button role="tab" aria-selected={activeTab === "research"} variant={activeTab === "research" ? "default" : "outline"} onClick={() => setActiveTab("research")} className="gap-2 shrink-0"><BinocularsIcon size={16} aria-hidden="true" />Company Research</Button>
               <Button
                 role="tab"
                 aria-selected={activeTab === "interview"}
@@ -483,55 +348,25 @@ export default function TailorPage() {
                     fetch("/api/interview-prep", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        tailoredCV: tailorResult.tailoredCV,
-                        jobData,
-                        companyBrief: companyBrief || null,
-                      }),
+                      body: JSON.stringify({ tailoredCV: tailorResult.tailoredCV, jobData, companyBrief: companyBrief || null }),
                     })
                       .then((res) => res.json())
-                      .then((res) => {
-                        if (res.data) setInterviewPrep(res.data);
-                      })
+                      .then((res) => { if (res.data) setInterviewPrep(res.data); })
                       .catch(() => {})
                       .finally(() => setInterviewPrepLoading(false));
                   }
                 }}
                 className="gap-2 shrink-0 mr-8"
-              >
-                <ChatTeardropDotsIcon size={16} aria-hidden="true" />
-                Interview Prep
-              </Button>
+              ><ChatTeardropDotsIcon size={16} aria-hidden="true" />Interview Prep</Button>
             </div>
-            {/* Actions row — only shown for downloadable tabs */}
             {activeTab !== "ats" && activeTab !== "research" && activeTab !== "interview" && (
               <div className="flex items-center gap-2 flex-wrap">
-                {activeTab === "cv" && (
-                  <TemplateSelect
-                    value={selectedTemplate}
-                    onChange={setSelectedTemplate}
-                  />
-                )}
-                <Button
-                  variant="outline"
-                  className="rounded-full"
-                  onClick={() => handleDownload(activeTab)}
-                >
-                  {session?.user?.isPremium ? (
-                    <DownloadSimpleIcon size={16} />
-                  ) : (
-                    <CrownIcon size={16} className="text-amber-500" />
-                  )}
+                {activeTab === "cv" && <TemplateSelect value={selectedTemplate} onChange={setSelectedTemplate} />}
+                <Button variant="outline" className="rounded-full" onClick={() => handleDownload(activeTab)}>
+                  {session?.user?.isPremium ? <DownloadSimpleIcon size={16} /> : <CrownIcon size={16} className="text-amber-500" />}
                   Download PDF
                 </Button>
-                <Button
-                  variant="outline"
-                  className="rounded-full"
-                  onClick={() => setLinkedInModalOpen(true)}
-                >
-                  <LinkedinLogoIcon size={16} />
-                  LinkedIn Message
-                </Button>
+                <Button variant="outline" className="rounded-full" onClick={() => setLinkedInModalOpen(true)}><LinkedinLogoIcon size={16} />LinkedIn Message</Button>
               </div>
             )}
           </div>
@@ -542,56 +377,24 @@ export default function TailorPage() {
               {tailorResult.keywordsInjected?.length > 0 && (
                 <Card className="rounded-2xl border shadow-sm">
                   <CardContent className="py-3 px-4">
-                    <p className="text-xs font-medium text-muted-foreground mb-2">
-                      Keywords injected ({tailorResult.keywordsInjected.length})
-                    </p>
+                    <p className="text-xs font-medium text-muted-foreground mb-2">Keywords injected ({tailorResult.keywordsInjected.length})</p>
                     <div className="flex flex-wrap gap-1.5">
-                      {tailorResult.keywordsInjected.map((k, i) => (
-                        <span
-                          key={i}
-                          title={k.location}
-                          className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 cursor-help"
-                        >
-                          {k.keyword}
-                        </span>
-                      ))}
+                      {tailorResult.keywordsInjected.map((k, i) => <span key={i} title={k.location} className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 cursor-help">{k.keyword}</span>)}
                     </div>
                   </CardContent>
                 </Card>
               )}
             </>
           )}
-          {activeTab === "letter" && (
-            <CoverLetterCard content={tailorResult.coverLetter} />
-          )}
-          {activeTab === "ats" && (
-            <ATSScoreCard atsData={atsScore} isLoading={atsLoading} preScore={preAtsScore?.score} />
-          )}
-          {activeTab === "research" && (
-            <CompanyResearchCard brief={companyBrief} isLoading={companyBriefLoading} />
-          )}
-          {activeTab === "interview" && (
-            <InterviewPrepCard
-              prepData={interviewPrep}
-              isLoading={interviewPrepLoading}
-              jobTitle={jobData?.title}
-              jobCompany={jobData?.company}
-            />
-          )}
+          {activeTab === "letter" && <CoverLetterCard content={tailorResult.coverLetter} />}
+          {activeTab === "ats" && <ATSScoreCard atsData={atsScore} isLoading={atsLoading} preScore={preAtsScore?.score} />}
+          {activeTab === "research" && <CompanyResearchCard brief={companyBrief} isLoading={companyBriefLoading} />}
+          {activeTab === "interview" && <InterviewPrepCard prepData={interviewPrep} isLoading={interviewPrepLoading} jobTitle={jobData?.title} jobCompany={jobData?.company} />}
         </motion.div>
       )}
 
-      <LinkedInOutreachModal
-        open={linkedInModalOpen}
-        onClose={() => setLinkedInModalOpen(false)}
-        tailoredCV={tailorResult?.tailoredCV}
-        jobData={jobData}
-        companyBrief={companyBrief}
-      />
-      <UpgradePromptModal
-        open={showUpgradeModal}
-        onClose={() => setShowUpgradeModal(false)}
-      />
+      <LinkedInOutreachModal open={linkedInModalOpen} onClose={() => setLinkedInModalOpen(false)} tailoredCV={tailorResult?.tailoredCV} jobData={jobData} companyBrief={companyBrief} />
+      <UpgradePromptModal open={showUpgradeModal} onClose={() => setShowUpgradeModal(false)} />
     </div>
   );
 }
