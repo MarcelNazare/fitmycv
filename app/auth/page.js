@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { signIn } from "next-auth/react";
+import { authClient } from "@/lib/auth-client"; // ← replaced next-auth/react
 import { GoogleLogoIcon, ReadCvLogoIcon, WarningIcon, CopyIcon } from "@phosphor-icons/react";
 import { useCheckoutStore } from "@/stores/checkout-store";
 import toast from "react-hot-toast";
@@ -24,18 +24,32 @@ export default function AuthPage() {
     setInWebView(isWebView());
   }, []);
 
-  const handleSignIn = () => {
+  const handleSignIn = async () => {
     const hasPending = getPendingCheckout();
     const pendingPlan = getPendingCheckoutPlan() ?? "month";
+
     posthog.capture("sign_in_started", {
       auth_provider: "google",
       has_pending_checkout: hasPending,
       plan: hasPending ? pendingPlan : null,
     });
-    const callbackUrl = hasPending
+
+    const callbackURL = hasPending
       ? `/dashboard?checkout=pending&plan=${pendingPlan}`
       : "/dashboard";
-    signIn("google", { callbackUrl });
+
+    // Better Auth social sign-in
+    // Returns { data, error } — errors are structured
+    const { error } = await authClient.signIn.social({
+      provider: "google",
+      callbackURL,
+      // Optional: where to send the user if the OAuth flow fails
+      errorCallbackURL: "/auth?error=oauth_failed",
+    });
+
+    if (error) {
+      toast.error(error.message || "Google sign-in failed. Please try again.");
+    }
   };
 
   const handleCopyLink = () => {

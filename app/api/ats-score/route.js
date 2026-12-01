@@ -1,7 +1,9 @@
+// app/api/ats-score/route.js
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
 import { parseAtsResponse } from "@/utils/ats-parser";
 import { GoogleGenAI } from "@google/genai";
+import { headers } from "next/headers";
 
 const SYSTEM_PROMPT = `You are an ATS (Applicant Tracking System) expert. Analyze how well a CV matches a job description.
 Score each dimension 0-100. Extract keywords from job requirements/responsibilities/qualifications.
@@ -25,8 +27,15 @@ function getGeminiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
+// Helper to read the Better Auth session on the server
+async function getSession() {
+  return auth.api.getSession({
+    headers: await headers(),
+  });
+}
+
 export async function POST(request) {
-  const session = await auth();
+  const session = await getSession();
   if (!session?.user?.id) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }

@@ -1,10 +1,19 @@
+// app/api/applications/[id]/route.js
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
 import Application from "@/models/Application";
 import { connectDB } from "@/utils/connect";
+import { headers } from "next/headers";
+
+// Helper to read the Better Auth session on the server
+async function getSession() {
+  return auth.api.getSession({
+    headers: await headers(),
+  });
+}
 
 export async function GET(request, { params }) {
-  const session = await auth();
+  const session = await getSession();
   if (!session?.user?.id) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -36,7 +45,7 @@ export async function GET(request, { params }) {
 }
 
 export async function PUT(request, { params }) {
-  const session = await auth();
+  const session = await getSession();
   if (!session?.user?.id) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -90,7 +99,7 @@ export async function PUT(request, { params }) {
 }
 
 export async function DELETE(request, { params }) {
-  const session = await auth();
+  const session = await getSession();
   if (!session?.user?.id) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }

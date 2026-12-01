@@ -3,7 +3,7 @@
 import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client"; // ← replaced next-auth/react
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import toast from "react-hot-toast";
@@ -94,7 +94,8 @@ function UpgradeGate() {
 }
 
 function SavedJobs() {
-  const { data: session, status } = useSession();
+  // Better Auth client hook — replaces NextAuth's useSession()
+  const { data: session, isPending } = authClient.useSession();
   const isPremium = !!session?.user?.isPremium;
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -127,7 +128,8 @@ function SavedJobs() {
     onError: () => toast.error("Could not remove"),
   });
 
-  if (status === "loading") return <Loader />;
+  // Better Auth uses `isPending` instead of NextAuth's `status === "loading"`
+  if (isPending) return <Loader />;
   if (!isPremium) return <UpgradeGate />;
   if (isLoading) return <Loader />;
 
