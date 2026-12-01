@@ -1,4 +1,3 @@
-import { Geist_Mono, DM_Sans, Outfit, Caveat } from "next/font/google";
 import "./globals.css";
 import QueryProvider from "@/components/providers/QueryProvider";
 import AuthProvider from "@/components/providers/auth-provider";
@@ -13,28 +12,6 @@ import {
   websiteSchema,
   softwareApplicationSchema,
 } from "@/lib/structured-data";
-
-const dmSans = DM_Sans({
-  variable: "--font-sn-pro",
-  subsets: ["latin"],
-});
-
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const caveat = Caveat({
-  variable: "--font-caveat",
-  subsets: ["latin"],
-  weight: ["500", "700"],
-});
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
@@ -101,7 +78,13 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body
-        className={`${dmSans.variable} ${outfit.variable} ${geistMono.variable} ${caveat.variable} antialiased`}
+        className="antialiased"
+        style={{
+          "--font-sn-pro": "Arial, Helvetica, sans-serif",
+          "--font-outfit": "Arial, Helvetica, sans-serif",
+          "--font-geist-mono": "'SFMono-Regular', Consolas, monospace",
+          "--font-caveat": "'Comic Sans MS', cursive",
+        }}
       >
         <JsonLd data={organizationSchema} />
         <JsonLd data={websiteSchema} />
