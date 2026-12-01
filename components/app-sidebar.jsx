@@ -28,7 +28,7 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 
-import { useSession, signOut } from "@/lib/auth-client";
+import { signOut } from "@/lib/auth-client";
 
 const menuItems = [
   { title: "Home", url: "/dashboard", icon: Home },
@@ -44,8 +44,6 @@ const menuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const sessionResult = useSession();
-  const session = sessionResult?.data ?? null;
 
   return (
     <Sidebar>
@@ -98,15 +96,6 @@ export function AppSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-
-        {session?.user && (
-          <div className="px-4 py-2 text-xs text-muted-foreground">
-            Signed in as:
-            <div className="font-medium text-foreground truncate">
-              {session.user.name || session.user.email}
-            </div>
-          </div>
-        )}
       </SidebarFooter>
     </Sidebar>
   );
