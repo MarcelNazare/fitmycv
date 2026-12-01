@@ -1,5 +1,7 @@
 # FitMyCV
 
+![Snapshot](public/hero.jpg)
+
 **Stop sending the same CV everywhere. FitMyCV tailors your resume and cover letter to every job, so you show up as the perfect fit.**
 
 FitMyCV is an AI-powered career and application assistant built with Next.js 16 and Google Gemini. Upload your base resume, paste any job description, and generate tailored resumes, cover letters, ATS match scores, interview prep guides, and company research in seconds.
