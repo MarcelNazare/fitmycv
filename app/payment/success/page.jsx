@@ -1,15 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 const PREMIUM_STATUS_ENDPOINT = "/api/user/premium-status";
 
 export default function PaymentSuccessPage() {
-  const { update } = useSession();
   const router = useRouter();
+  const [sessionUpdating, setSessionUpdating] = useState(false);
 
   const { data } = useQuery({
     queryKey: ["premium-status"],
@@ -30,13 +29,14 @@ export default function PaymentSuccessPage() {
   });
 
   const isPremiumConfirmed = !!data?.isPremium;
-  const [sessionUpdating, setSessionUpdating] = useState(false);
 
   useEffect(() => {
     if (!isPremiumConfirmed) return;
     setSessionUpdating(true);
-    update().then(() => router.push("/dashboard"));
-  }, [isPremiumConfirmed, update, router]);
+    // Better Auth reads premium status from the server on each session refresh;
+    // this page only needs to wait for the webhook-confirmed status before redirecting.
+    router.push("/dashboard");
+  }, [isPremiumConfirmed, router]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
@@ -60,11 +60,9 @@ export default function PaymentSuccessPage() {
         <h1 className="text-2xl font-bold text-gray-900 mb-2">
           Payment Successful!
         </h1>
-
         <p className="text-lg font-medium text-gray-700 mb-4">
           Premium Activated
         </p>
-
         <p className="text-gray-600 mb-6">
           Thank you for your purchase! You now have access to all premium
           features.
@@ -72,7 +70,7 @@ export default function PaymentSuccessPage() {
 
         {isPremiumConfirmed ? (
           <p className="text-sm text-gray-500">
-            {sessionUpdating ? "Updating session..." : "Redirecting to dashboard..."}
+            {sessionUpdating ? "Redirecting to dashboard..." : "Premium confirmed."}
           </p>
         ) : (
           <div>
