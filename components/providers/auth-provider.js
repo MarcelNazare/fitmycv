@@ -1,7 +1,6 @@
-"use client";
-
-import { SessionProvider } from "next-auth/react";
-
+// components/providers/auth-provider.tsx (or .js)
 export default function AuthProvider({ children }) {
-  return <SessionProvider>{children}</SessionProvider>;
+  // Better Auth manages its own state globally via the authClient.
+  // No SessionProvider wrapper is needed or supported.
+  return <>{children}</>;
 }
