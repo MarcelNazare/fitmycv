@@ -1,6 +1,6 @@
 "use client"
 
-import { useSession, signOut } from "next-auth/react"
+import { authClient } from "@/lib/auth-client";
 import { SignOut, User, CaretUpDown } from "@phosphor-icons/react"
 import Link from "next/link"
 
@@ -101,3 +101,4 @@ export function NavUser() {
     </SidebarMenu>
   );
 }
+

@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
+import { authClient } from "@/lib/auth-client";
+const { data: session, isPending } = authClient.useSession();
 import {
   StackIcon,
   BuildingsIcon,

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ReadCvLogoIcon, ListIcon, XIcon } from "@phosphor-icons/react";
 import Link from "next/link";
-import { useSession, signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client"; // ← replaced next-auth/react
 import { useRouter } from "next/navigation";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -26,7 +26,8 @@ const navLinks = [
 
 const Navbar1 = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const { data: session } = useSession();
+  // Better Auth client hook — replaces NextAuth's useSession()
+  const { data: session } = authClient.useSession();
   const router = useRouter();
 
   const toggleMenu = () => setIsOpen(!isOpen);
@@ -54,7 +55,8 @@ const Navbar1 = () => {
   };
 
   const handleLogout = async () => {
-    await signOut({ redirect: false });
+    // Better Auth signOut() takes no options — it just clears the session
+    await authClient.signOut();
     router.push("/");
   };
 
