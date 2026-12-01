@@ -24,7 +24,7 @@
     "lucide-react": "^0.574.0",
     "mongoose": "^9.2.1",
     "motion": "^12.34.1",
-    "next": "16.2.4",
+    "next": "16.2.5",
     "next-auth": "5.0.0-beta.30",
     "posthog-js": "^1.382.0",
     "radix-ui": "^1.4.3",
