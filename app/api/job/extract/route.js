@@ -1,8 +1,6 @@
 import { auth } from "@/lib/auth";
 import { parseJobFromResponse } from "@/utils/job-parser";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are an expert job listing parser. Given the raw text content scraped from a job posting page, extract the structured job information. Return ONLY valid JSON with no additional text.
 
@@ -34,6 +32,14 @@ IMPORTANT — Extraction Strategy:
 - If the description says things like "you will...", "you should have...", "we're looking for someone who...", "experience with...", these are requirements or qualifications — extract them.
 - Always return at least 3-5 items per array field if the job posting contains a meaningful description. Try hard to populate every field.
 - Do NOT return empty arrays if there is any text describing the role — infer from context.`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function POST(request) {
   const session = await auth();
@@ -207,18 +213,20 @@ export async function POST(request) {
       return Response.json({ error: errorMsg }, { status: 422 });
     }
 
-    // Step 2: Parse with OpenAI
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: finalText },
-      ],
-      temperature: 0.1,
-      max_tokens: 4096,
+    // Step 2: Parse with Gemini
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: finalText,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json({ error: "Failed to parse job listing" }, { status: 500 });
     }

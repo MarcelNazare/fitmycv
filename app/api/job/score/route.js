@@ -1,9 +1,7 @@
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
 import { parseJobScoreResponse } from "@/utils/job-score-parser";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are a career matching expert. Given a candidate's reference CV and a job description, assess the match quality BEFORE the CV is tailored. This helps the candidate decide if the job is worth pursuing.
 
@@ -47,6 +45,14 @@ Rules:
 - Keep reasoning to 1-2 sentences per dimension
 - Return ONLY the JSON object`;
 
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
 export async function POST(request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -87,17 +93,19 @@ ${(jobData.qualifications || []).map((q) => `- ${q}`).join("\n")}
 
 Assess how well this candidate matches this job BEFORE any tailoring.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.2,
-      max_tokens: 1024,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.2,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to score job match" },

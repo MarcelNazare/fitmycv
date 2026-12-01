@@ -1,9 +1,7 @@
 import { auth } from "@/lib/auth";
 import { extractPdfText } from "@/utils/pdf-parser";
 import { parseResumeFromResponse } from "@/utils/resume-parser";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024; // 8MB
 const MIN_TEXT_LENGTH = 100;
@@ -51,6 +49,14 @@ Rules:
 - If a field is not found, use an empty string
 - Return ONLY the JSON object, no markdown, no explanation`;
 
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
 export async function POST(request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -84,18 +90,20 @@ export async function POST(request) {
       );
     }
 
-    // Parse with OpenAI
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: rawText },
-      ],
-      temperature: 0.1,
-      max_tokens: 4096,
+    // Parse with Gemini
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: rawText,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json({ error: "Failed to parse resume" }, { status: 500 });
     }

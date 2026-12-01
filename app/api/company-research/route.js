@@ -3,9 +3,7 @@ import { requirePremium } from "@/lib/paywall";
 import { parseCompanyResearchResponse } from "@/utils/company-research-parser";
 import CompanyResearch from "@/models/CompanyResearch";
 import { connectDB } from "@/utils/connect";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are a company research analyst. Given web content about a company, extract and synthesize a structured 6-axis research brief for a job seeker preparing for an interview. Return ONLY valid JSON with no additional text.
 
@@ -42,6 +40,14 @@ Rules:
 - "competitors" should list 2-4 key competitors with a brief differentiation note. Use empty array if not determinable.
 - "positioningTips" should give 3-5 actionable, specific suggestions for how a candidate should frame their experience during an interview. Reference specific company challenges or initiatives.
 - Return ONLY the JSON object, no markdown, no explanation`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function GET() {
   const session = await auth();
@@ -159,18 +165,20 @@ export async function POST(request) {
 
     console.log(`[company-research] Context length: ${combinedContext.length} chars`);
 
-    // OpenAI synthesis
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: combinedContext },
-      ],
-      temperature: 0.2,
-      max_tokens: 3072,
+    // Gemini synthesis
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: combinedContext,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.2,
+        maxOutputTokens: 3072,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json({ error: "Failed to generate company research" }, { status: 500 });
     }

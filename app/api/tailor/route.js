@@ -1,8 +1,6 @@
 import { auth } from "@/lib/auth";
 import { parseTailorResponse } from "@/utils/tailor-parser";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are an expert CV tailoring assistant. Given a reference CV (JSON) and job requirements, you will:
 
@@ -69,6 +67,14 @@ Cover Letter Rules:
 - Professional but personable tone
 - Do NOT repeat the CV verbatim — complement it with narrative`;
 
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
+
 export async function POST(request) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -105,18 +111,19 @@ ${(jobData.qualifications || []).map((q) => `- ${q}`).join("\n")}
 
 Please tailor the CV for this specific role and generate a cover letter.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      response_format: { type: "json_object" },
-      temperature: 0.3,
-      max_tokens: 8192,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.3,
+        maxOutputTokens: 8192,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to generate tailored CV" },

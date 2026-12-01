@@ -3,9 +3,7 @@ import { requirePremium } from "@/lib/paywall";
 import { parseInterviewPrepResponse } from "@/utils/interview-prep-parser";
 import InterviewPrep from "@/models/InterviewPrep";
 import { connectDB } from "@/utils/connect";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are an expert interview coach. Given a candidate's tailored CV and the job they're applying for, generate structured interview preparation materials. Return ONLY valid JSON.
 
@@ -40,6 +38,14 @@ Rules:
 - Talking points should be actionable: "Mention your X experience when discussing Y"
 - Use confident, specific language — no generic advice
 - Return ONLY the JSON object`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function POST(request) {
   const session = await auth();
@@ -82,17 +88,19 @@ ${(jobData.qualifications || []).map((q) => `- ${q}`).join("\n")}${companyContex
 
 Generate interview preparation materials for this candidate and role.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.3,
-      max_tokens: 4096,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.3,
+        maxOutputTokens: 4096,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to generate interview prep" },

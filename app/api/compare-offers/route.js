@@ -1,8 +1,6 @@
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are a career decision advisor. Given multiple job offers/applications, compare them across key dimensions and provide a recommendation.
 
@@ -37,6 +35,14 @@ Rules:
 - Recommendation should be decisive with clear reasoning
 - List 2-4 key tradeoffs between the offers
 - Return ONLY the JSON object`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function POST(request) {
   const session = await auth();
@@ -76,17 +82,19 @@ ${offersText}
 
 Compare these offers and provide a recommendation.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.3,
-      max_tokens: 3072,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.3,
+        maxOutputTokens: 3072,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to generate comparison" },

@@ -1,8 +1,6 @@
 import { auth } from "@/lib/auth";
 import { requirePremium } from "@/lib/paywall";
-import OpenAI from "openai";
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+import { GoogleGenAI } from "@google/genai";
 
 const SYSTEM_PROMPT = `You are a LinkedIn outreach specialist. Given a candidate's CV and a job they're interested in, generate a compelling LinkedIn connection request message.
 
@@ -29,6 +27,14 @@ Rules:
 - Generate 2 alternate versions with different hooks
 - targetRoles: suggest 2-3 roles at the company worth reaching out to
 - Return ONLY the JSON object`;
+
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is missing from environment variables");
+  }
+  return new GoogleGenAI({ apiKey });
+}
 
 export async function POST(request) {
   const session = await auth();
@@ -66,17 +72,19 @@ ${companyContext}
 
 Generate a LinkedIn connection request message for reaching out about this role.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userMessage },
-      ],
-      temperature: 0.4,
-      max_tokens: 1024,
+    const ai = getGeminiClient();
+    const response = await ai.models.generateContent({
+      model: "gemini-3.8-flash",
+      contents: userMessage,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: 0.4,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json",
+      },
     });
 
-    const responseText = completion.choices[0]?.message?.content;
+    const responseText = response.text;
     if (!responseText) {
       return Response.json(
         { error: "Failed to generate outreach message" },

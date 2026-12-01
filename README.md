@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# FitMyCV
+
+**Stop sending the same CV everywhere. FitMyCV tailors your resume and cover letter to every job, so you show up as the perfect fit.**
+
+FitMyCV is an AI-powered career and application assistant built with Next.js 16 and Google Gemini. Upload your base resume, paste any job description, and generate tailored resumes, cover letters, ATS match scores, interview prep guides, and company research in seconds.
+
+---
+
+## Key Features
+
+- **AI Resume & Cover Letter Tailoring:** Adapts your experience, skills, and bullet points to align with a specific job posting without fabricating credentials.
+- **ATS Score & Keyword Analysis:** Evaluates how well your tailored CV matches a job description across keywords, skills, experience, and section completeness.
+- **Job Extraction & Fit Scoring:** Parses raw job descriptions into structured requirements and scores role compatibility before you apply.
+- **Company Research & Interview Prep:** Generates tailored interview questions, talking points, and company insights for upcoming interviews.
+- **LinkedIn Outreach & Offer Comparison:** Drafts personalized recruiter outreach messages and compares competing job offers side-by-side.
+- **PDF Parsing & Export:** Extracts structured resume data from uploaded PDFs (`unpdf`) and exports clean, formatted documents (`jspdf`).
+
+---
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router, Turbopack), React 19
+- **Runtime & Package Manager:** Bun
+- **AI Engine:** Google Gemini (`@google/genai`)
+- **Database:** MongoDB with Mongoose
+- **Authentication:** NextAuth.js v5 (`next-auth`)
+- **Payments & Billing:** Polar (`@polar-sh/nextjs`, `@polar-sh/sdk`)
+- **Styling & UI:** Tailwind CSS v4, Radix UI, Lucide & Phosphor Icons, Motion
+- **Analytics & Email:** PostHog (reverse-proxied via `/ingest`), Vercel Analytics, Resend
+
+---
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
+
+- [Bun](https://bun.sh/) (`>= 1.2`)
+- A MongoDB database URI
+- A Google Gemini API key from [Google AI Studio](https://aistudio.google.com/)
+
+### 1. Clone and Install Dependencies
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+git clone [https://github.com/MarcelNazare/fitmycv.git](https://github.com/MarcelNazare/fitmycv.git)
+cd fitmycv
+bun install
