@@ -3,8 +3,7 @@
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { authClient } from "@/lib/auth-client";
-const { data: session, isPending } = authClient.useSession();
+import { useSession } from "@/lib/auth-client";
 import {
   StackIcon,
   BuildingsIcon,
@@ -72,7 +71,8 @@ function CheckoutRedirect() {
 }
 
 export default function DashboardPage() {
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
   const [formattedDate] = useState(() => getFormattedDate());
   const [greeting] = useState(() => getTimeOfDay());
   const [now] = useState(() => Date.now());
@@ -155,7 +155,6 @@ export default function DashboardPage() {
         <CheckoutRedirect />
       </Suspense>
 
-      {/* Greeting */}
       <div className="flex flex-col gap-1">
         <h1
           suppressHydrationWarning
@@ -173,7 +172,6 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* 4 Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         {statCards.map((card) => (
           <motion.div
@@ -215,7 +213,6 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Activity Graph */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
