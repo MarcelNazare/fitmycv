@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
@@ -23,17 +23,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 
 export default function FeedbackModal({ open, onOpenChange }) {
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
+  const sessionName = session?.user?.name ?? "";
+  const sessionEmail = session?.user?.email ?? "";
 
   const [type, setType] = useState("General");
-  const [name, setName] = useState(session?.user?.name ?? "");
-  const [email, setEmail] = useState(session?.user?.email ?? "");
+  const [name, setName] = useState(sessionName);
+  const [email, setEmail] = useState(sessionEmail);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (session?.user?.name) setName(session.user.name);
-    if (session?.user?.email) setEmail(session.user.email);
-  }, [session]);
+    if (sessionName) setName(sessionName);
+    if (sessionEmail) setEmail(sessionEmail);
+  }, [sessionName, sessionEmail]);
 
   const mutation = useMutation({
     mutationFn: async (data) => {
