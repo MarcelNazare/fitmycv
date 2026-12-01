@@ -28,7 +28,7 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 
-// 👇 THIS IS THE CRITICAL FIX: Import useSession and signOut from your client file
+// 👇 These now perfectly match the exports we added to auth-client.js
 import { useSession, signOut } from "@/lib/auth-client";
 
 const menuItems = [
@@ -43,10 +43,9 @@ const menuItems = [
   { title: "Upgrade to Pro", url: "/dashboard/upgrade", icon: Crown, highlight: true },
 ];
 
-export default function AppSidebar() {
+// 👇 CHANGED TO NAMED EXPORT to match your layout.js import
+export function AppSidebar() {
   const pathname = usePathname();
-  
-  // 👇 Now this will work perfectly without throwing a ReferenceError
   const { data: session } = useSession();
 
   return (
