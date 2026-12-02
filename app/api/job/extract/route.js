@@ -41,6 +41,128 @@ function getGeminiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
+function stripHtml(html) {
+  if (!html) return "";
+  return html
+    .replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<\/(p|div|li|h[1-6]|tr|br\s*\/?)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function isSafePublicUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".local") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWorkdayJobText(rawUrl) {
+  try {
+    const urlObj = new URL(rawUrl);
+    const host = urlObj.hostname.toLowerCase();
+    if (!host.endsWith(".myworkdayjobs.com")) return null;
+
+    const parts = urlObj.pathname.split("/").filter(Boolean);
+    const jobIdx = parts.findIndex((p) => p === "job" || p === "details");
+    if (jobIdx < 1 || jobIdx > 2) return null;
+
+    const tenant = host.split(".")[0];
+    const site = parts[jobIdx - 1];
+    const rest = parts.slice(jobIdx);
+    if (rest[rest.length - 1] === "apply") rest.pop();
+    if (rest.length < 2) return null;
+    if (rest[0] === "details") rest[0] = "job";
+
+    const cxsUrl = `https://${urlObj.hostname}/wday/cxs/${tenant}/${site}/${rest.join("/")}`;
+    const res = await fetch(cxsUrl, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) {
+      console.warn(`[job-extract] Workday CXS ${res.status} for ${cxsUrl}`);
+      return null;
+    }
+
+    const data = await res.json();
+    const info = data?.jobPostingInfo;
+    if (!info?.jobDescription && !info?.title) return null;
+
+    const sections = [
+      info.title ? `Title: ${info.title}` : "",
+      data.hiringOrganization?.name ? `Company: ${data.hiringOrganization.name}` : "",
+      info.location ? `Location: ${info.location}` : "",
+      info.timeType ? `Type: ${info.timeType}` : "",
+      "",
+      stripHtml(info.jobDescription || ""),
+    ].filter((line, idx) => idx === 4 || Boolean(line));
+
+    const text = sections.join("\n").slice(0, 15000);
+    console.log(`[job-extract] Workday CXS extracted ${text.length} chars from ${cxsUrl}`);
+    return text;
+  } catch (err) {
+    console.warn("[job-extract] Workday CXS fetch error:", err?.message || err);
+    return null;
+  }
+}
+
+async function fetchDirectHtmlText(rawUrl) {
+  if (!isSafePublicUrl(rawUrl)) return null;
+  try {
+    const res = await fetch(rawUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; FitMyCVBot/1.0)",
+        Accept: "text/html,application/xhtml+xml,text/plain",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return null;
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("text/html") && !contentType.includes("text/plain")) {
+      return null;
+    }
+    const html = await res.text();
+    const text = stripHtml(html).slice(0, 15000);
+    if (
+      text.length < 100 ||
+      (/enable\s+javascript/i.test(text) && text.length < 500)
+    ) {
+      return null;
+    }
+    return text;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request) {
   try {
     const session = await getSession(request);
@@ -119,80 +241,99 @@ export async function POST(request) {
       console.log("[job-extract] Normalized AngelList URL to Wellfound:", url);
     }
 
-    // Step 1: Scrape page content via Exa.ai
-    const exaRes = await fetch("https://api.exa.ai/contents", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.EXA_API_KEY}`,
-      },
-      body: JSON.stringify({
-        urls: [url],
-        text: {
-          maxCharacters: 15000,
-          includeHtmlTags: false,
-        },
-        livecrawl: "always",
-        livecrawlTimeout: 15000,
-      }),
-    });
+    // Step 1: Scrape page content (Workday CXS JSON first for myworkdayjobs.com, then Exa.ai + direct fallback)
+    let finalText = null;
 
-    if (!exaRes.ok) {
-      const exaError = await exaRes.text();
-      console.error("Exa.ai error:", exaError);
-      return Response.json(
-        { error: "Failed to scrape job page. Please check the URL and try again." },
-        { status: 422 }
-      );
+    if (url.includes("myworkdayjobs.com")) {
+      finalText = await fetchWorkdayJobText(url);
     }
 
-    const exaData = await exaRes.json();
-    const pageText = exaData.results?.[0]?.text;
-
-    console.log(
-      "[job-extract] Scraped %d chars from %s | %s",
-      pageText?.length ?? 0,
-      url,
-      pageText ? `Preview: ${pageText.substring(0, 500)}` : "No text"
-    );
-
-    // Detect LinkedIn login wall — short content with sign-in text but no job keywords
-    const isLoginWall = pageText &&
-      pageText.length < 2000 &&
-      /sign\s*in|log\s*in/i.test(pageText) &&
-      !/requirements|responsibilities|qualifications|experience/i.test(pageText);
-
-    let finalText = pageText;
-
-    // Fallback: try Exa.ai neural search if direct crawl was blocked or empty
-    if (isLoginWall || !pageText || pageText.length < 50) {
-      console.log("[job-extract] Direct crawl failed, trying Exa.ai search fallback...");
-      try {
-        const searchRes = await fetch("https://api.exa.ai/search", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${process.env.EXA_API_KEY}`,
+    let exaAuthFailed = false;
+    if (!finalText && process.env.EXA_API_KEY) {
+      const exaRes = await fetch("https://api.exa.ai/contents", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${process.env.EXA_API_KEY}`,
+        },
+        body: JSON.stringify({
+          urls: [url],
+          text: {
+            maxCharacters: 15000,
+            includeHtmlTags: false,
           },
-          body: JSON.stringify({
-            query: url,
-            numResults: 1,
-            contents: {
-              text: { maxCharacters: 15000, includeHtmlTags: false },
-            },
-          }),
-        });
+          livecrawl: "always",
+          livecrawlTimeout: 15000,
+        }),
+      });
 
-        if (searchRes.ok) {
-          const searchData = await searchRes.json();
-          const searchText = searchData.results?.[0]?.text;
-          if (searchText && searchText.length >= 50) {
-            console.log(`[job-extract] Search fallback returned ${searchText.length} chars`);
-            finalText = searchText;
-          }
+      if (!exaRes.ok) {
+        const exaError = await exaRes.text();
+        console.error("Exa.ai error:", exaRes.status, exaError);
+        if (exaRes.status === 401 || exaRes.status === 403) {
+          exaAuthFailed = true;
         }
-      } catch (err) {
-        console.error("[job-extract] Search fallback error:", err);
+      } else {
+        const exaData = await exaRes.json();
+        const pageText = exaData.results?.[0]?.text;
+
+        console.log(
+          "[job-extract] Scraped %d chars from %s | %s",
+          pageText?.length ?? 0,
+          url,
+          pageText ? `Preview: ${pageText.substring(0, 500)}` : "No text"
+        );
+
+        // Detect LinkedIn login wall — short content with sign-in text but no job keywords
+        const isLoginWall = pageText &&
+          pageText.length < 2000 &&
+          /sign\s*in|log\s*in/i.test(pageText) &&
+          !/requirements|responsibilities|qualifications|experience/i.test(pageText);
+
+        if (!isLoginWall && pageText && pageText.length >= 50) {
+          finalText = pageText;
+        }
+      }
+
+      // Fallback: try Exa.ai neural search if direct crawl was blocked or empty
+      if ((!finalText || finalText.length < 50) && !exaAuthFailed) {
+        console.log("[job-extract] Direct crawl failed, trying Exa.ai search fallback...");
+        try {
+          const searchRes = await fetch("https://api.exa.ai/search", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${process.env.EXA_API_KEY}`,
+            },
+            body: JSON.stringify({
+              query: url,
+              numResults: 1,
+              contents: {
+                text: { maxCharacters: 15000, includeHtmlTags: false },
+              },
+            }),
+          });
+
+          if (searchRes.ok) {
+            const searchData = await searchRes.json();
+            const searchText = searchData.results?.[0]?.text;
+            if (searchText && searchText.length >= 50) {
+              console.log(`[job-extract] Search fallback returned ${searchText.length} chars`);
+              finalText = searchText;
+            }
+          }
+        } catch (err) {
+          console.error("[job-extract] Search fallback error:", err);
+        }
+      }
+    }
+
+    // Direct HTML fetch fallback for non-SPA career pages if Exa is unavailable or failed
+    if (!finalText || finalText.length < 50) {
+      const directText = await fetchDirectHtmlText(url);
+      if (directText) {
+        console.log(`[job-extract] Direct HTML fallback extracted ${directText.length} chars`);
+        finalText = directText;
       }
     }
 
