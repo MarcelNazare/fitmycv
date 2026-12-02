@@ -1,18 +1,18 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { connectDB } from "@/utils/connect";
 import ReferenceCV from "@/models/ReferenceCV";
 import { searchJobs, buildQueriesFromCV } from "@/lib/jsearch";
 
 export async function GET(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { searchParams } = new URL(request.url);
-  const manualQuery = searchParams.get("query");
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const manualQuery = searchParams.get("query");
+
     await connectDB();
 
     let queries = [];

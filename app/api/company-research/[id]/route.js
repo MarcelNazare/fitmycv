@@ -1,18 +1,18 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { requirePremium } from "@/lib/paywall";
 import CompanyResearch from "@/models/CompanyResearch";
 import { connectDB } from "@/utils/connect";
 
 export async function GET(request, { params }) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     const { id } = await params;
     await connectDB();
 

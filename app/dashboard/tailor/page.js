@@ -67,7 +67,7 @@ export default function TailorPage() {
         body: JSON.stringify({ url: jobUrl }),
       });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to extract job requirements");
       }
       return res.json();
@@ -153,7 +153,7 @@ export default function TailorPage() {
         body: JSON.stringify(data),
       });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to save tailored CV");
       }
       return res.json();
@@ -164,6 +164,10 @@ export default function TailorPage() {
   const tailorMutation = useMutation({
     mutationFn: async () => {
       const cvRes = await fetch("/api/resume");
+      if (!cvRes.ok) {
+        const err = await cvRes.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to load your CV");
+      }
       const cvData = await cvRes.json();
       if (!cvData.data) throw new Error("Please upload your CV first");
 
@@ -179,7 +183,7 @@ export default function TailorPage() {
         body: JSON.stringify({ referenceCV, jobData }),
       });
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to tailor CV");
       }
       return res.json();

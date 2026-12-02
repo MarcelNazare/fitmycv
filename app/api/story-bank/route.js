@@ -1,18 +1,18 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { requirePremium } from "@/lib/paywall";
 import StoryBank from "@/models/StoryBank";
 import { connectDB } from "@/utils/connect";
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
+export async function GET(request) {
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     await connectDB();
     const bank = await StoryBank.findOne({ userId: session.user.id }).lean();
     return Response.json({ data: bank?.stories || [] });
@@ -23,15 +23,15 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     await connectDB();
     const { story } = await request.json();
 

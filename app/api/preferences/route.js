@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { requirePremium } from "@/lib/paywall";
 import User from "@/models/User";
 import { connectDB } from "@/utils/connect";
@@ -6,16 +6,16 @@ import { COUNTRY_CODES } from "@/lib/countries";
 
 const DEFAULTS = { titles: [], country: "us", remoteOnly: true, emailDigest: true };
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywall = requirePremium(session);
-  if (paywall) return paywall;
-
+export async function GET(request) {
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywall = requirePremium(session);
+    if (paywall) return paywall;
+
     await connectDB();
     const user = await User.findById(session.user.id).select("jobPreferences").lean();
     return Response.json({ data: { ...DEFAULTS, ...(user?.jobPreferences ?? {}) } });
@@ -26,15 +26,15 @@ export async function GET() {
 }
 
 export async function PUT(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywall = requirePremium(session);
-  if (paywall) return paywall;
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywall = requirePremium(session);
+    if (paywall) return paywall;
+
     await connectDB();
     const body = await request.json();
 

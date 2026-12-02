@@ -34,8 +34,12 @@ export default function TailoredCVsPage() {
   });
 
   const { data: referenceCV } = useQuery({
-    queryKey: ["reference-cv"],
-    queryFn: () => fetch("/api/reference-cv").then((r) => r.json()),
+    queryKey: ["resume"],
+    queryFn: async () => {
+      const r = await fetch("/api/resume");
+      if (!r.ok) return null;
+      return r.json().catch(() => null);
+    },
   });
 
   const hasReferenceCV = !!referenceCV?.data;
@@ -44,7 +48,7 @@ export default function TailoredCVsPage() {
     mutationFn: async (id) => {
       const res = await fetch(`/api/tailored-cv/${id}`, { method: "DELETE" });
       if (!res.ok) {
-        const json = await res.json();
+        const json = await res.json().catch(() => ({}));
         throw new Error(json.error || "Failed to delete CV");
       }
     },

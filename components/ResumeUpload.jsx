@@ -39,7 +39,7 @@ export default function ResumeUpload({ onParsed }) {
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Upload failed");
       }
 

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { Polar } from "@polar-sh/sdk";
 import { connectDB } from "@/utils/connect";
 import User from "@/models/User";
@@ -11,7 +11,7 @@ const polar = new Polar({
 
 export async function GET(request) {
   try {
-    const session = await auth();
+    const session = await getSession(request);
 
     if (!session?.user?.email) {
       return NextResponse.redirect(new URL("/auth", request.url));

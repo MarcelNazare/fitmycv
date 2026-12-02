@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { requirePremium } from "@/lib/paywall";
 import { parseCompanyResearchResponse } from "@/utils/company-research-parser";
 import CompanyResearch from "@/models/CompanyResearch";
@@ -49,16 +49,16 @@ function getGeminiClient() {
   return new GoogleGenAI({ apiKey });
 }
 
-export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
+export async function GET(request) {
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     await connectDB();
     const briefs = await CompanyResearch.find({ userId: session.user.id })
       .sort({ createdAt: -1 })
@@ -73,15 +73,15 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     const { companyName, jobTitle, jobUrl } = await request.json();
 
     if (!companyName || companyName.trim().length < 2) {

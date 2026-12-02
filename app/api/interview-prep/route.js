@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { requirePremium } from "@/lib/paywall";
 import { parseInterviewPrepResponse } from "@/utils/interview-prep-parser";
 import InterviewPrep from "@/models/InterviewPrep";
@@ -48,15 +48,15 @@ function getGeminiClient() {
 }
 
 export async function POST(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const paywallResponse = requirePremium(session);
-  if (paywallResponse) return paywallResponse;
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const paywallResponse = requirePremium(session);
+    if (paywallResponse) return paywallResponse;
+
     const { tailoredCV, jobData, companyBrief } = await request.json();
 
     if (!tailoredCV || !jobData) {

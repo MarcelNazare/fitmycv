@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "motion/react";
 import toast from "react-hot-toast";
@@ -31,7 +31,8 @@ import { buildPdfFilename } from "@/utils/pdf-filename";
 export default function TailoredCVDetailPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { data: session } = useSession();
+  const sessionResult = useSession();
+  const session = sessionResult?.data ?? null;
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("cv");
   const [showPreview, setShowPreview] = useState(true);
@@ -57,7 +58,7 @@ export default function TailoredCVDetailPage() {
       });
 
       if (!res.ok) {
-        const err = await res.json();
+        const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Failed to save");
       }
 

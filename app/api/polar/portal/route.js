@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { Polar } from "@polar-sh/sdk";
 import User from "@/models/User";
-import dbConnect from "@/lib/db";
+import { connectDB } from "@/utils/connect";
 
 function getPolarClient() {
   const accessToken = process.env.POLAR_ACCESS_TOKEN;
@@ -17,13 +17,13 @@ function getPolarClient() {
 
 export async function GET(request) {
   try {
-    const session = await auth();
+    const session = await getSession(request);
 
     if (!session?.user?.email) {
       return NextResponse.redirect(new URL("/auth", request.url));
     }
 
-    await dbConnect();
+    await connectDB();
     const user = await User.findOne({ email: session.user.email });
 
     if (!user?.polarCustomerId) {

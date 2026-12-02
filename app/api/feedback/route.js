@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getSession } from "@/lib/get-session";
 import { connectDB } from "@/utils/connect";
 import Feedback from "@/models/Feedback";
 import { Resend } from "resend";
@@ -13,12 +13,12 @@ function escapeHtml(str) {
 }
 
 export async function POST(request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
+    const session = await getSession(request);
+    if (!session?.user?.id) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { type, name, email, message } = await request.json();
 
     await connectDB();
